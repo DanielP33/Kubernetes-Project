@@ -1,0 +1,11 @@
+# Generated local credentials, private keys and local cluster state
+*.pem
+*.key
+*.crt
+.env
+.env.*
+!.env.example
+kubeproject/certs/
+.kube/
+__pycache__/
+.venv/

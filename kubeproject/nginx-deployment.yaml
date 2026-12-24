@@ -1,7 +1,22 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-service
+  namespace: portfolio-kube-lab
+spec:
+  type: ClusterIP
+  selector:
+    app: nginx
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: nginx-proxy
+  namespace: portfolio-kube-lab
 spec:
   replicas: 1
   selector:
@@ -12,43 +27,48 @@ spec:
       labels:
         app: nginx
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
-      - name: nginx
-        image: nginx:latest
-        ports:
-        - containerPort: 80
-        - containerPort: 443
-        volumeMounts:
-        - name: nginx-config
-          mountPath: /etc/nginx/conf.d
-        - name: nginx-certs
-          mountPath: /etc/nginx/certs
+        - name: nginx
+          image: nginx:1.30.9-alpine
+          ports:
+            - name: health
+              containerPort: 8080
+            - name: https
+              containerPort: 8443
+          securityContext:
+            allowPrivilegeEscalation: false
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+            - name: tls
+              mountPath: /etc/nginx/certs
+              readOnly: true
       volumes:
-      - name: nginx-config
-        configMap:
-          name: nginx-config
-      - name: nginx-certs
-        secret:
-          secretName: danielp-secret
-
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: nginx-service
-spec:
-  selector:
-    app: nginx
-  ports:
-    - name: http
-      protocol: TCP
-      port: 80
-      targetPort: 80
-      nodePort: 30080
-    - name: https
-      protocol: TCP
-      port: 443
-      targetPort: 443
-      nodePort: 30443
-  type: LoadBalancer
-
+        - name: config
+          configMap:
+            name: nginx-config
+        - name: tls
+          secret:
+            secretName: nginx-tls

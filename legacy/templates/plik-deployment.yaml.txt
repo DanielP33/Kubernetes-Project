@@ -1,7 +1,9 @@
+# Historical template; NOT an apply-ready manifest. See ../README.md.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: plik-app
+  namespace: portfolio-kube-lab
 spec:
   replicas: 1
   selector:
@@ -14,7 +16,7 @@ spec:
     spec:
       containers:
       - name: plik
-        image: rootgg/plik:latest
+        image: rootgg/plik:REVIEW_REQUIRED
         ports:
         - containerPort: 8080
 ---
@@ -22,6 +24,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: plik-service
+  namespace: portfolio-kube-lab
 spec:
   selector:
     app: plik
