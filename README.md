@@ -45,7 +45,7 @@ bash kubeproject/run.sh status --context kind-portfolio-kube-lab
 bash kubeproject/run.sh smoke --context kind-portfolio-kube-lab
 ```
 
-Deployment generates a unique PostgreSQL password and short-lived self-signed certificate on first use; subsequent runs reuse the Secrets. The script does not use or change your default kubectl context. It waits for the deployments and refuses to adopt an existing unlabelled namespace.
+Deployment generates a unique PostgreSQL password and short-lived self-signed certificate on first use; subsequent runs reuse the Secrets. The script does not use or change your default kubectl context. It checks the selected context's loopback API endpoint matches the named local Kind cluster before contacting Kubernetes; it waits for the deployments and refuses to adopt an existing unlabelled namespace.
 
 The smoke command port-forwards TLS on a fresh loopback port allocated by kubectl, uses the lab certificate as its CA, verifies the exact gateway response, and executes a simple SQL query in PostgreSQL. It verifies its own forward starts and reaps it on exit; running the smoke command twice should not leave a listener behind.
 
@@ -93,7 +93,7 @@ This explicitly deletes only the labelled `portfolio-kube-lab` namespace in the 
 - Static checks: install PyYAML in a virtual environment and run `python3 scripts/validate.py`; no cluster or cloud account required. The check validates YAML, expected core objects, namespace ownership, labels/selectors, explicit image tags, probes, resource requests/limits, storage attachment and absence of public Services or literal password fields in core manifests.
 - The deployment script is also syntax-checked with `bash -n kubeproject/run.sh`.
 - Nginx and PostgreSQL image tags were checked against the Docker Official Images [nginx](https://github.com/docker-library/official-images/blob/master/library/nginx) and [postgres](https://github.com/docker-library/official-images/blob/master/library/postgres) manifests when this revision was prepared. Version tags are not immutable digests; review them periodically.
-- [Isolated CI smoke workflow](.github/workflows/kind-smoke.yml) runs the actual `deploy`, `status`, and `smoke` entry points on a standard public GitHub-hosted Ubuntu runner. The [Actions runs](https://github.com/DanielP33/Kubernetes-Project/actions/workflows/kind-smoke.yml) are the source of truth for the result on each commit. It also checks database data survives a PostgreSQL pod restart and always attempts cleanup. The historical templates are intentionally outside the core and not exercised. Do not equate passing lab tests with production readiness.
+- [Isolated CI smoke workflow](.github/workflows/kind-smoke.yml) runs the actual `deploy`, `status`, and `smoke` entry points on a standard public GitHub-hosted Ubuntu runner. The [Actions runs](https://github.com/DanielP33/Kubernetes-Project/actions/workflows/kind-smoke.yml) are the source of truth for the result on each commit. It also runs CI-only regression checks for invalid CLI/context targets, unowned namespace refusal, idempotent redeploy preserving Secrets/PVC/data, ClusterIP-only services, negative TLS hostname verification, PostgreSQL persistence across a pod restart, and confirmed teardown retaining unrelated namespace data. The workflow always attempts cluster cleanup. The historical templates are intentionally outside the core and not exercised. Do not equate passing lab tests with production readiness.
 
 ## Repository layout
 

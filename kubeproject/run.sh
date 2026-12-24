@@ -44,7 +44,18 @@ else
 fi
 
 command -v kubectl >/dev/null || die "kubectl is required."
+command -v kind >/dev/null || die "Kind is required."
 kubectl config get-contexts "$CONTEXT" -o name | grep -Fxq "$CONTEXT" || die "Create the named Kind cluster first."
+# A context name alone does not establish that the target is our disposable cluster.
+# Inspect local kubeconfig and Kind metadata before making any Kubernetes API call.
+server="$(kubectl config view --context "$CONTEXT" --minify -o 'jsonpath={.clusters[0].cluster.server}')" \
+  || die "Unable to inspect context endpoint."
+[[ "$server" =~ ^https://(127\.0\.0\.1|localhost|\[::1\]):[1-9][0-9]*$ ]] \
+  || die "The selected context does not use a loopback Kubernetes API endpoint."
+kind_server="$(kind get kubeconfig --name portfolio-kube-lab | sed -n 's/^[[:space:]]*server:[[:space:]]*//p')" \
+  || die "Unable to inspect the named local Kind cluster."
+[[ -n "$kind_server" && "$server" == "$kind_server" ]] \
+  || die "Context endpoint does not match the named local Kind cluster."
 K=(kubectl --context "$CONTEXT")
 kn() { "${K[@]}" -n "$NS" "$@"; }
 
