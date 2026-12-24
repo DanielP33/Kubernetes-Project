@@ -1,22 +1,27 @@
+<div align="center">
+  <img src="docs/gateway-hero.svg" width="100%" alt="Kubernetes Service Gateway Lab — local infrastructure lab featuring TLS, private services and persistent storage" />
+</div>
+
 # Kubernetes Service Gateway Lab
 
-A portfolio lab for running a small set of services behind a TLS-enabled Nginx reverse proxy on Kubernetes. The original 2024 exercise deployed a gateway, PostgreSQL, Plik, Wiki.js, OneTimeSecret and EJBCA on a cloud cluster. This revised edition separates the demonstrable core from the historical application experiments.
+**Build a local Kubernetes gateway with TLS, a real upstream service, and persistent PostgreSQL storage.** This portfolio lab combines practical deployment, networking, state management and safe infrastructure lifecycle operations in one isolated namespace.
 
-> **Scope:** local, disposable lab; not a production or internet-facing deployment. The core is designed for Kind and has static manifest checks. A live cluster smoke test is provided; see [validation status](#validation-status). The legacy services are not presented as tested or automatically deployed.
+[Quick start](#quick-start-local-kind-cluster) · [Architecture](#architecture) · [Validation](#validation-status) · [Original experiment](legacy/README.md)
+
+### What this lab demonstrates
+
+- **Secure routing** — Nginx terminates lab-generated TLS and forwards requests to a ClusterIP service.
+- **Stateful infrastructure** — PostgreSQL uses a dedicated persistent volume and generated credentials, independent of the demo workload.
+- **Safe operations** — dedicated local Kind context, explicit namespace ownership, probes, resource bounds, and confirmation-gated teardown.
+- **Verifiable delivery** — structural checks, a live smoke command, and an isolated GitHub Actions workflow for the documented setup.
+
+> **Scope:** local, disposable lab; not a production or internet-facing deployment. The original 2024 cloud exercise included Plik, Wiki.js, OneTimeSecret and EJBCA. Their historical manifests are retained for review, not presented as tested or automatically deployed.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    Client["Local client"] -->|"kubectl port-forward / TLS"| Gateway["Nginx gateway"]
-    subgraph Lab["Namespace: portfolio-kube-lab"]
-        Gateway -->|"HTTP / ClusterIP"| Demo["Demo HTTP service"]
-        TLS["TLS Secret"] --> Gateway
-        PG["PostgreSQL"] --- PVC["1 GiB PVC"]
-        DB["Generated DB Secret"] --> PG
-    end
-    Legacy["Historical service templates"] -. "Future integration" .-> Gateway
-```
+<div align="center">
+  <img src="docs/runtime-topology.svg" width="100%" alt="Runtime topology: local client port-forwards TLS to Nginx, which proxies to a demo ClusterIP service. PostgreSQL independently uses an authentication Secret and a one GiB persistent volume claim, all inside the isolated portfolio-kube-lab namespace." />
+</div>
 
 The gateway terminates TLS and proxies to a deliberately small demo service. PostgreSQL demonstrates persistent storage and generated secret injection independently of the HTTP demo. The [historical exercise](legacy/README.md) records the intended application integrations, without pretending that the old images, dependencies and authentication flows are ready for a modern cluster.
 
@@ -86,7 +91,7 @@ This explicitly deletes only the labelled `portfolio-kube-lab` namespace in the 
 - Static checks: install PyYAML in a virtual environment and run `python3 scripts/validate.py`; no cluster or cloud account required. The check validates YAML, expected core objects, namespace ownership, labels/selectors, explicit image tags, probes, resource requests/limits, storage attachment and absence of public Services or literal password fields in core manifests.
 - The deployment script is also syntax-checked with `bash -n kubeproject/run.sh`.
 - Nginx and PostgreSQL image tags were checked against the Docker Official Images [nginx](https://github.com/docker-library/official-images/blob/master/library/nginx) and [postgres](https://github.com/docker-library/official-images/blob/master/library/postgres) manifests when this revision was prepared. Version tags are not immutable digests; review them periodically.
-- **No live cluster deployment has been run for this revision.** The smoke command is the intended live validation entry point. The historical templates are intentionally outside the core and not exercised. Do not equate static checks with production readiness.
+- [Isolated CI smoke workflow](.github/workflows/kind-smoke.yml) runs the actual `deploy`, `status`, and `smoke` entry points on a standard public GitHub-hosted Ubuntu runner. The [Actions runs](https://github.com/DanielP33/Kubernetes-Project/actions/workflows/kind-smoke.yml) are the source of truth for the result on each commit. It also checks database data survives a PostgreSQL pod restart and always attempts cleanup. The historical templates are intentionally outside the core and not exercised. Do not equate passing lab tests with production readiness.
 
 ## Repository layout
 
