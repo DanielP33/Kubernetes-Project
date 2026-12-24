@@ -88,6 +88,8 @@ This explicitly deletes only the labelled `portfolio-kube-lab` namespace in the 
 
 ## Validation status
 
+> **Verified in a real disposable Kind cluster (24 December 2026).** [Passing CI run](https://github.com/DanielP33/Kubernetes-Project/actions/runs/51595378323) for runtime revision `01eaa030`: the documented deployment and repeated TLS proxy tests passed; PostgreSQL answered SQL queries, its PVC was bound, and data survived a database pod restart. Namespace and cluster cleanup succeeded. This is a lab-level verification, not a production guarantee.
+
 - Static checks: install PyYAML in a virtual environment and run `python3 scripts/validate.py`; no cluster or cloud account required. The check validates YAML, expected core objects, namespace ownership, labels/selectors, explicit image tags, probes, resource requests/limits, storage attachment and absence of public Services or literal password fields in core manifests.
 - The deployment script is also syntax-checked with `bash -n kubeproject/run.sh`.
 - Nginx and PostgreSQL image tags were checked against the Docker Official Images [nginx](https://github.com/docker-library/official-images/blob/master/library/nginx) and [postgres](https://github.com/docker-library/official-images/blob/master/library/postgres) manifests when this revision was prepared. Version tags are not immutable digests; review them periodically.
