@@ -47,7 +47,7 @@ bash kubeproject/run.sh smoke --context kind-portfolio-kube-lab
 
 Deployment generates a unique PostgreSQL password and short-lived self-signed certificate on first use; subsequent runs reuse the Secrets. The script does not use or change your default kubectl context. It waits for the deployments and refuses to adopt an existing unlabelled namespace.
 
-The smoke command port-forwards TLS on 127.0.0.1:18443, uses the lab certificate as its CA, verifies the gateway returns the exact demo response, and executes a simple SQL query inside PostgreSQL. If port 18443 is occupied, stop the other listener or adjust the script; the smoke command refuses to proceed unless its own forward starts.
+The smoke command port-forwards TLS on a fresh loopback port allocated by kubectl, uses the lab certificate as its CA, verifies the exact gateway response, and executes a simple SQL query in PostgreSQL. It verifies its own forward starts and reaps it on exit; running the smoke command twice should not leave a listener behind.
 
 ### Inspect the gateway manually
 

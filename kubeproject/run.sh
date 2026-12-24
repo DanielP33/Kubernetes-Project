@@ -107,19 +107,23 @@ smoke() {
   TMP="$(mktemp -d)"
   kn get secret nginx-tls -o 'jsonpath={.data.tls\.crt}' \
     | openssl base64 -d -A > "$TMP/ca.crt"
-  kn port-forward --address 127.0.0.1 svc/nginx-service 18443:443 > "$TMP/forward.log" 2>&1 &
+  local port=""
+  # Launch kubectl itself (not a shell function) so cleanup reaps the actual forward.
+  # An empty host port lets kubectl allocate an unused ephemeral port.
+  "${K[@]}" -n "$NS" port-forward --address 127.0.0.1 svc/nginx-service :443 > "$TMP/forward.log" 2>&1 &
   PF_PID="$!"
   for _ in {1..20}; do
     kill -0 "$PF_PID" 2>/dev/null || { cat "$TMP/forward.log" >&2; die "Port-forward failed."; }
-    if grep -Fq 'Forwarding from 127.0.0.1:18443 ->' "$TMP/forward.log"; then
+    port="$(sed -n 's/^Forwarding from 127\.0\.0\.1:\([1-9][0-9]*\) ->.*$/\1/p' "$TMP/forward.log" | head -n 1)"
+    if [[ "$port" =~ ^[1-9][0-9]*$ ]]; then
       break
     fi
     sleep 1
   done
-  grep -Fq 'Forwarding from 127.0.0.1:18443 ->' "$TMP/forward.log" || die "Port-forward did not become ready."
+  [[ "$port" =~ ^[1-9][0-9]*$ ]] || die "Port-forward did not become ready."
   kill -0 "$PF_PID" 2>/dev/null || die "Port-forward stopped."
   response="$(curl --fail --silent --show-error --noproxy '*' --cacert "$TMP/ca.crt" \
-    --resolve localhost:18443:127.0.0.1 --connect-timeout 5 --max-time 10 https://localhost:18443/)"
+    --resolve "localhost:$port:127.0.0.1" --connect-timeout 5 --max-time 10 "https://localhost:$port/")"
   [[ "$response" == "portfolio gateway demo" ]] || die "Unexpected HTTPS response."
   printf 'PASS: gateway TLS and upstream response\n'
 
