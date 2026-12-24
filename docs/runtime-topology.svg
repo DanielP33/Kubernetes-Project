@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="730" viewBox="0 0 1000 730" role="img" aria-labelledby="title description">
+  <title id="title">Runtime topology of the local Kubernetes service gateway lab</title>
+  <desc id="description">Client port-forwards TLS to the Nginx ClusterIP gateway, which proxies HTTP to a demo service. Separately PostgreSQL uses generated authentication secrets and a 1 GiB persistent volume claim. All resources are within the portfolio-kube-lab namespace.</desc>
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0d1117"/><stop offset="1" stop-color="#111e2a"/></linearGradient>
+    <marker id="mintArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 8 4 0 8z" fill="#58e5b3"/></marker>
+    <marker id="blueArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 8 4 0 8z" fill="#58c7f5"/></marker>
+  </defs>
+  <rect x="1" y="1" width="998" height="728" rx="24" fill="url(#base)" stroke="#273948" stroke-width="2"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" fill="#f1f6fc">
+    <text x="42" y="57" font-size="31" font-weight="700">Runtime topology</text>
+    <text x="42" y="88" font-size="19" fill="#99b8c8">Local Kind cluster • internal Services only</text>
+    <rect x="50" y="116" width="414" height="75" rx="14" fill="#15242c" stroke="#58e5b3" stroke-width="2"/>
+    <circle cx="87" cy="153" r="13" fill="none" stroke="#58e5b3" stroke-width="3"/>
+    <path d="M81 153l5 5 9-10" fill="none" stroke="#58e5b3" stroke-width="3" stroke-linecap="round"/>
+    <text x="115" y="162" font-size="29" font-weight="650">Local client</text>
+    <rect x="30" y="243" width="940" height="457" rx="22" fill="#0c151d" stroke="#41616d" stroke-width="2" stroke-dasharray="8 7"/>
+    <text x="51" y="278" font-family="ui-monospace, monospace" font-size="18" fill="#58e5b3">portfolio-kube-lab</text>
+    <path d="M257 191V326" stroke="#58e5b3" stroke-width="3" fill="none" marker-end="url(#mintArrow)"/>
+    <rect x="277" y="206" width="210" height="36" rx="7" fill="#13252c"/>
+    <text x="289" y="231" font-size="19" fill="#a9d8c6">TLS / port-forward</text>
+    <rect x="50" y="335" width="414" height="110" rx="13" fill="#19313b" stroke="#58e5b3" stroke-width="2"/>
+    <text x="73" y="374" font-size="28" font-weight="700">Nginx gateway</text>
+    <text x="73" y="404" font-size="21" fill="#b9c9d5">ClusterIP · HTTPS 443</text>
+    <text x="73" y="430" font-size="19" fill="#84d9bf">TLS mounted from nginx-tls Secret</text>
+    <path d="M257 445V526" stroke="#58c7f5" stroke-width="3" fill="none" marker-end="url(#blueArrow)"/>
+    <text x="270" y="490" font-size="18" fill="#9ccde2">HTTP :8080</text>
+    <rect x="50" y="535" width="414" height="111" rx="13" fill="#182a39" stroke="#58c7f5" stroke-width="2"/>
+    <text x="73" y="580" font-size="27" font-weight="700">Demo HTTP service</text>
+    <text x="73" y="612" font-size="21" fill="#b9c9d5">ClusterIP · known response</text>
+    <path d="M500 293V660" stroke="#263b49" stroke-dasharray="4 7" stroke-width="2"/>
+    <text x="528" y="316" font-size="20" font-weight="600" fill="#9ccde2">INDEPENDENT DATABASE</text>
+    <rect x="530" y="337" width="390" height="65" rx="12" fill="#15332d" stroke="#58e5b3" stroke-width="2"/>
+    <text x="551" y="378" font-size="25" font-weight="650">postgres-auth Secret</text>
+    <path d="M725 402V437" stroke="#58e5b3" stroke-width="3" fill="none" marker-end="url(#mintArrow)"/>
+    <rect x="530" y="447" width="390" height="101" rx="12" fill="#19313b" stroke="#58c7f5" stroke-width="2"/>
+    <text x="551" y="486" font-size="28" font-weight="700">PostgreSQL</text>
+    <text x="551" y="521" font-size="20" fill="#b9c9d5">ClusterIP · port 5432</text>
+    <path d="M725 548V582" stroke="#58c7f5" stroke-width="3" fill="none" marker-end="url(#blueArrow)"/>
+    <rect x="530" y="592" width="390" height="55" rx="12" fill="#182a39" stroke="#58c7f5" stroke-width="2"/>
+    <text x="551" y="627" font-size="23" font-weight="650">postgres-data PVC · 1 GiB</text>
+  </g>
+</svg>

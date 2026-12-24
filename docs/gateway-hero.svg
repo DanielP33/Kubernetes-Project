@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title description">
+  <title id="title">Kubernetes Service Gateway Lab</title>
+  <desc id="description">A dark technical banner illustrating an Nginx gateway, internal HTTP service and a persistent PostgreSQL workload on a local Kubernetes cluster.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#10202b"/>
+    </linearGradient>
+    <linearGradient id="accent"><stop offset="0" stop-color="#58e5b3"/><stop offset="1" stop-color="#58c7f5"/></linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#7ab5cf" opacity=".14"/></pattern>
+    <radialGradient id="glow"><stop offset="0" stop-color="#339dba" stop-opacity=".18"/><stop offset="1" stop-color="#0d1117" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="1" y="1" width="1198" height="418" rx="26" fill="url(#bg)" stroke="#273948" stroke-width="2"/>
+  <rect x="2" y="2" width="1196" height="416" rx="25" fill="url(#grid)" opacity=".42"/>
+  <circle cx="1010" cy="210" r="290" fill="url(#glow)"/>
+  <path d="M0 398H1200" stroke="url(#accent)" stroke-width="3"/>
+  <path d="M48 53V34H92 M1110 386h42v-19" fill="none" stroke="#58e5b3" stroke-opacity=".7" stroke-width="2"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+    <text x="66" y="80" fill="#58e5b3" font-size="24" font-weight="600" letter-spacing="2">INFRASTRUCTURE / LOCAL LAB</text>
+    <rect x="68" y="331" width="595" height="48" rx="8" fill="#14222c" stroke="#284653"/>
+    <text x="84" y="362" font-size="23" fill="#a5bdc9">TLS  /  CLUSTERIP  /  PERSISTENCE</text>
+  </g>
+  <g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+    <text x="61" y="173" font-size="79" font-weight="750" letter-spacing="-3" fill="#f1f6fc">Kubernetes</text>
+    <text x="62" y="252" font-size="74" font-weight="750" letter-spacing="-3" fill="url(#accent)">Service Gateway</text>
+    <text x="66" y="300" fill="#c6d5df" font-size="29">A reproducible, isolated portfolio lab.</text>
+  </g>
+  <g transform="translate(753 70)">
+    <rect x="23" y="21" width="360" height="270" rx="24" fill="#0c1720" stroke="#335565" stroke-width="2" stroke-dasharray="9 7"/>
+    <text x="42" y="52" font-family="ui-monospace, monospace" font-size="18" fill="#8bb4c9">NAMESPACE</text>
+    <path d="M109 138V201H270V138" fill="none" stroke="#58c7f5" stroke-width="3"/>
+    <path d="M109 82V113" stroke="#58e5b3" stroke-width="4" stroke-linecap="round"/>
+    <path d="M37 180H109" stroke="#58e5b3" stroke-width="3"/>
+    <circle cx="37" cy="180" r="5" fill="#58e5b3"/>
+    <circle cx="109" cy="201" r="5" fill="#58c7f5"/>
+    <circle cx="270" cy="201" r="5" fill="#58c7f5"/>
+    <rect x="77" y="69" width="64" height="45" rx="9" fill="#143d37" stroke="#58e5b3" stroke-width="2"/>
+    <path d="M95 83l14-7 14 7v11l-14 8-14-8z" fill="none" stroke="#58e5b3" stroke-width="2"/>
+    <rect x="63" y="113" width="92" height="64" rx="12" fill="#19313e" stroke="#58c7f5" stroke-width="2"/>
+    <path d="M87 130h44M87 145h34M87 160h26" stroke="#58c7f5" stroke-width="3" stroke-linecap="round"/>
+    <rect x="224" y="113" width="92" height="64" rx="12" fill="#182e3d" stroke="#58c7f5" stroke-width="2"/>
+    <ellipse cx="270" cy="132" rx="22" ry="7" fill="#0e1e2b" stroke="#58c7f5" stroke-width="2"/>
+    <path d="M248 132v25c0 4 10 8 22 8s22-4 22-8v-25M248 144c0 4 10 8 22 8s22-4 22-8" fill="none" stroke="#58c7f5" stroke-width="2"/>
+    <rect x="144" y="217" width="90" height="48" rx="10" fill="#15332d" stroke="#58e5b3" stroke-width="2"/>
+    <path d="M163 234h52M163 246h52" stroke="#58e5b3" stroke-width="3" stroke-linecap="round"/>
+    <path d="M189 201v16" stroke="#58e5b3" stroke-width="3"/>
+  </g>
+</svg>

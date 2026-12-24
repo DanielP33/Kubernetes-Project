@@ -1,0 +1,116 @@
+name: Kind lab smoke
+
+on:
+  push:
+    branches:
+      - main
+      - dot/kubernetes-portfolio-refresh
+    paths:
+      - 'kubeproject/**'
+      - 'scripts/**'
+      - '.github/workflows/kind-smoke.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'kubeproject/**'
+      - 'scripts/**'
+      - '.github/workflows/kind-smoke.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kind-lab-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    # The branch push runs this same-repository draft PR; avoid duplicate runners.
+    if: github.event_name == 'push' || github.head_ref != 'dot/kubernetes-portfolio-refresh'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    env:
+      KIND_CLUSTER: portfolio-kube-lab
+      LAB_CONTEXT: kind-portfolio-kube-lab
+      LAB_NAMESPACE: portfolio-kube-lab
+    steps:
+      - name: Checkout tested revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Static manifest and script checks
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 -m venv "$RUNNER_TEMP/kube-lab-venv"
+          "$RUNNER_TEMP/kube-lab-venv/bin/python" -m pip install --disable-pip-version-check PyYAML==6.0.3
+          "$RUNNER_TEMP/kube-lab-venv/bin/python" scripts/validate.py
+          bash -n kubeproject/run.sh
+          bash -n scripts/regression.sh
+          "$RUNNER_TEMP/kube-lab-venv/bin/python" scripts/test_validate.py
+
+      - name: Create disposable local cluster
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          kind version
+          kubectl version --client
+          docker version
+          kind create cluster --name "$KIND_CLUSTER" --wait 180s
+          kubectl --context "$LAB_CONTEXT" get storageclass
+
+      - name: Test CLI and namespace ownership safeguards
+        shell: bash
+        run: bash scripts/regression.sh guards
+
+      - name: Deploy and smoke-test actual lab scripts
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash kubeproject/run.sh deploy --context "$LAB_CONTEXT"
+          bash kubeproject/run.sh status --context "$LAB_CONTEXT"
+          bash kubeproject/run.sh smoke --context "$LAB_CONTEXT"
+
+      - name: Test redeploy, runtime service isolation and TLS rejection
+        shell: bash
+        run: bash scripts/regression.sh runtime
+
+      - name: Verify database persists across restart
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          k=(kubectl --context "$LAB_CONTEXT" -n "$LAB_NAMESPACE")
+          "${k[@]}" exec deployment/postgres -- sh -ec '
+            PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE TABLE ci_probe (marker int PRIMARY KEY); INSERT INTO ci_probe VALUES (42);"
+          '
+          "${k[@]}" rollout restart deployment/postgres
+          "${k[@]}" rollout status deployment/postgres --timeout=240s
+          result="$("${k[@]}" exec deployment/postgres -- sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT marker FROM ci_probe"')"
+          [[ "$result" == "42" ]]
+          echo 'PASS: PostgreSQL data survived the pod restart'
+          bash kubeproject/run.sh smoke --context "$LAB_CONTEXT"
+
+      - name: Verify confirmed teardown and unrelated namespace safety
+        shell: bash
+        run: bash scripts/regression.sh teardown
+
+      - name: Inspect test workload on failure
+        if: failure()
+        shell: bash
+        run: |
+          kubectl --context "$LAB_CONTEXT" -n "$LAB_NAMESPACE" get pods,svc,pvc -o wide || true
+          kubectl --context "$LAB_CONTEXT" -n "$LAB_NAMESPACE" get events --sort-by=.lastTimestamp || true
+
+      - name: Tear down namespace and disposable cluster
+        if: always()
+        shell: bash
+        run: |
+          # Namespace cleanup may fail if cluster creation did not finish.
+          # The second cleanup always runs and the ephemeral runner is discarded.
+          existing="$(kubectl --context "$LAB_CONTEXT" get namespace "$LAB_NAMESPACE" --ignore-not-found -o name 2>/dev/null || true)"
+          if [[ -n "$existing" ]]; then
+            bash kubeproject/run.sh teardown --context "$LAB_CONTEXT" --confirm-delete || true
+          fi
+          kind delete cluster --name "$KIND_CLUSTER"
