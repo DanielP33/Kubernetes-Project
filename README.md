@@ -6,16 +6,15 @@
 
 **Build a local Kubernetes gateway with TLS, a real upstream service, and persistent PostgreSQL storage.** This portfolio lab combines practical deployment, networking, state management and safe infrastructure lifecycle operations in one isolated namespace.
 
-[Quick start](#quick-start-local-kind-cluster) · [Architecture](#architecture) · [Validation](#validation-status) · [Original experiment](legacy/README.md)
+[Quick start](#quick-start-local-kind-cluster) · [Architecture](#architecture) · [Original experiment](legacy/README.md)
 
 ### What this lab demonstrates
 
 - **Secure routing** — Nginx terminates lab-generated TLS and forwards requests to a ClusterIP service.
 - **Stateful infrastructure** — PostgreSQL uses a dedicated persistent volume and generated credentials, independent of the demo workload.
 - **Safe operations** — dedicated local Kind context, explicit namespace ownership, probes, resource bounds, and confirmation-gated teardown.
-- **Verifiable delivery** — structural checks, a live smoke command, and an isolated GitHub Actions workflow for the documented setup.
 
-> **Scope:** local, disposable lab; not a production or internet-facing deployment. The original 2024 cloud exercise included Plik, Wiki.js, OneTimeSecret and EJBCA. Their historical manifests are retained for review, not presented as tested or automatically deployed.
+> **Scope:** local, disposable lab; not a production or internet-facing deployment. The original 2024 cloud exercise included Plik, Wiki.js, OneTimeSecret and EJBCA. Their historical manifests are reference material; the current quick start deploys the gateway, demo service and PostgreSQL.
 
 ## Architecture
 
@@ -86,20 +85,9 @@ bash kubeproject/run.sh teardown --context kind-portfolio-kube-lab --confirm-del
 
 This explicitly deletes only the labelled `portfolio-kube-lab` namespace in the selected Kind context **including its database PVC and data**; the backing volume may also be deleted. To remove the entire disposable Kind cluster you created, separately run `kind delete cluster --name portfolio-kube-lab`.
 
-## Validation status
-
-> **Verified in a real disposable Kind cluster (24 December 2026).** [Passing extended regression CI](https://github.com/DanielP33/Kubernetes-Project/actions/runs/51603230351) for runtime revision `dc10373`: all 14 structural regression tests and the live deployment, wrong-context/namespace/confirmation guards, idempotent redeploy, ClusterIP isolation, trusted and wrong-host TLS checks, PostgreSQL persistence, repeated smoke and namespace-scoped teardown passed. The unrelated default namespace sentinel survived, and Kind cleanup succeeded. The verified scope is the local Kind lab.
-
-- Static checks: install PyYAML in a virtual environment and run `python3 scripts/validate.py`; no cluster or cloud account required. The check validates YAML, expected core objects, namespace ownership, labels/selectors, explicit image tags, probes, resource requests/limits, storage attachment and absence of public Services or literal password fields in core manifests.
-- The deployment script is also syntax-checked with `bash -n kubeproject/run.sh`.
-- Nginx and PostgreSQL image tags were checked against the Docker Official Images [nginx](https://github.com/docker-library/official-images/blob/master/library/nginx) and [postgres](https://github.com/docker-library/official-images/blob/master/library/postgres) manifests when this revision was prepared. Version tags are not immutable digests; review them periodically.
-- [Isolated CI smoke workflow](.github/workflows/kind-smoke.yml) runs the actual `deploy`, `status`, and `smoke` entry points on a standard public GitHub-hosted Ubuntu runner. The [Actions runs](https://github.com/DanielP33/Kubernetes-Project/actions/workflows/kind-smoke.yml) are the source of truth for the result on each commit. It also runs CI-only regression checks for invalid CLI/context targets, unowned namespace refusal, idempotent redeploy preserving Secrets/PVC/data, ClusterIP-only services, negative TLS hostname verification, PostgreSQL persistence across a pod restart, and confirmed teardown retaining unrelated namespace data. The workflow always attempts cluster cleanup. The four historical application templates are validated as reference YAML; their deployment and production readiness are outside the current test scope.
-
 ## Repository layout
 
 - `kubeproject/` — core manifests and context-scoped lifecycle script
-- `scripts/validate.py` and `scripts/test_validate.py` — offline static checks and 14 structural regression tests
-- `scripts/regression.sh` — CI-only destructive-fixture/negative regression checks, for the disposable runner only
 - `legacy/` — historical architecture and non-deployable application templates
 
 The original lab remains available in Git history. Keep credentials and private keys outside version control; rotate any previously committed credential that was used beyond the lab.
