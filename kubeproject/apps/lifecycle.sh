@@ -80,9 +80,11 @@ start_local_forward() {
 }
 
 stop_local_forward() {
-  kill "$PF_PID" 2>/dev/null || true
-  wait "$PF_PID" 2>/dev/null || true
-  PF_PID=""
+  if [[ -n "$PF_PID" ]]; then
+    kill "$PF_PID" 2>/dev/null || true
+    wait "$PF_PID" 2>/dev/null || true
+    PF_PID=""
+  fi
 }
 
 smoke_apps() {
@@ -125,8 +127,30 @@ smoke_apps() {
   printf 'PASS: authenticated databases and all five application volumes\n'
   stop_local_forward
   # EJBCA does not terminate admin TLS at Nginx; keep the certificate handshake intact.
-  start_local_forward svc/ejbca-service 19443:8443 "$TMP/ejbca-forward.log"
-  openssl s_client -connect 127.0.0.1:19443 -servername localhost </dev/null 2>/dev/null | openssl x509 -noout -subject >/dev/null
+  # WildFly's health endpoint can become ready before the generated TLS
+  # listener is usable. Retry the actual certificate exchange, not just TCP.
+  # The unauthenticated smoke client need not finish a client-authenticated
+  # session, but the peer must present a parseable, currently valid cert.
+  local tls_ready=0
+  for _ in {1..18}; do
+    if [[ -z "$PF_PID" ]] || ! kill -0 "$PF_PID" 2>/dev/null; then
+      stop_local_forward
+      start_local_forward svc/ejbca-service 19443:8443 "$TMP/ejbca-forward.log"
+    fi
+    timeout 10 openssl s_client -connect 127.0.0.1:19443 -servername localhost -showcerts </dev/null > "$TMP/ejbca-peer" 2> "$TMP/ejbca-tls.log" || true
+    if openssl x509 -in "$TMP/ejbca-peer" -noout -checkend 0 >/dev/null 2>&1; then
+      tls_ready=1
+      break
+    fi
+    sleep 5
+  done
+  if [[ "$tls_ready" != 1 ]]; then
+    tail -n 8 "$TMP/ejbca-tls.log" >&2
+    tail -n 8 "$TMP/ejbca-forward.log" >&2
+    # Listener address/port/state only; never output EJBCA enrollment secrets.
+    kn exec deployment/ejbca -- cat /proc/net/tcp /proc/net/tcp6 | awk '$4 == "0A" {print $2,$4}' >&2 || true
+    die "EJBCA did not present a valid server certificate on its native TLS port."
+  fi
   stop_local_forward
   printf 'PASS: EJBCA ready with direct TLS connection (administrator enrollment is manual)\n'
 }
