@@ -97,13 +97,23 @@ smoke_apps() {
   for name in localhost plik.localhost wiki.localhost secret.localhost; do
     curl_args+=(--resolve "$name:18443:127.0.0.1")
   done
-  curl "${curl_args[@]}" https://localhost:18443/ > "$TMP/portal"
-  grep -q 'EJBCA' "$TMP/portal" && grep -q 'OneTimeSecret' "$TMP/portal"
-  curl "${curl_args[@]}" https://plik.localhost:18443/health > /dev/null
-  curl "${curl_args[@]}" --location --max-redirs 3 https://wiki.localhost:18443/ > "$TMP/wiki"
-  grep -qi 'wiki' "$TMP/wiki"
-  curl "${curl_args[@]}" https://secret.localhost:18443/health > /dev/null
-  printf 'PASS: TLS portal and all three web application routes\n'
+  curl "${curl_args[@]}" https://localhost:18443/ > "$TMP/portal" || die "Dashboard HTTPS route failed."
+  grep -q 'EJBCA' "$TMP/portal" && grep -q 'OneTimeSecret' "$TMP/portal" || die "Dashboard content is incomplete."
+  printf 'PASS: TLS dashboard\n'
+  curl "${curl_args[@]}" https://plik.localhost:18443/health > /dev/null || die "Plik HTTPS route failed."
+  printf 'PASS: Plik HTTPS route\n'
+  curl "${curl_args[@]}" --location --max-redirs 3 --proto-redir '=https' https://wiki.localhost:18443/ > "$TMP/wiki" || die "Wiki.js HTTPS route failed."
+  grep -qi 'wiki' "$TMP/wiki" || die "Unexpected Wiki.js response."
+  printf 'PASS: Wiki.js HTTPS route\n'
+  # OTS 0.27 intentionally rejects forwarded health requests unless the proxy
+  # has been explicitly vouched for. The health probe is direct; the public
+  # route must serve its application, while private health stays inaccessible.
+  curl "${curl_args[@]}" https://secret.localhost:18443/ > "$TMP/secret" || die "OneTimeSecret HTTPS route failed."
+  grep -Eiq 'onetime[[:space:]_-]*secret' "$TMP/secret" || die "Unexpected OneTimeSecret response."
+  local health_code
+  health_code="$(curl --silent --show-error --noproxy '*' --cacert "$TMP/apps.crt" --resolve secret.localhost:18443:127.0.0.1 --connect-timeout 5 --max-time 10 -o "$TMP/health-denied" -w '%{http_code}' https://secret.localhost:18443/health)"
+  [[ "$health_code" == 403 ]] || die "OneTimeSecret gateway health should be restricted (received $health_code)."
+  printf 'PASS: OneTimeSecret HTTPS route and private health endpoint restriction\n'
   local db
   for db in wiki-db ejbca-db; do
     [[ "$(kn exec "deployment/$db" -- sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT 1"')" == 1 ]] || die "$db query failed."
