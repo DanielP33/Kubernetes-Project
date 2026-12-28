@@ -1,0 +1,128 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ejbca-state
+  namespace: portfolio-kube-lab
+  labels:
+    app.kubernetes.io/part-of: portfolio-kube-lab
+    app.kubernetes.io/component: applications
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ejbca-service
+  namespace: portfolio-kube-lab
+  labels:
+    app.kubernetes.io/part-of: portfolio-kube-lab
+    app.kubernetes.io/component: applications
+spec:
+  type: ClusterIP
+  selector:
+    app: ejbca
+  ports:
+  - name: https
+    port: 8443
+    targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ejbca
+  namespace: portfolio-kube-lab
+  labels:
+    app.kubernetes.io/part-of: portfolio-kube-lab
+    app.kubernetes.io/component: applications
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ejbca
+  template:
+    metadata:
+      labels:
+        app: ejbca
+        app.kubernetes.io/part-of: portfolio-kube-lab
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 10001
+      containers:
+      - name: ejbca
+        image: keyfactor/ejbca-ce:9.6.3
+        ports:
+        - name: https
+          containerPort: 8443
+        - name: health
+          containerPort: 8090
+        env:
+        - name: TLS_SETUP_ENABLED
+          value: 'true'
+        - name: OBSERVABLE_BIND
+          value: 0.0.0.0
+        - name: HTTPSERVER_HOSTNAME
+          value: localhost
+        - name: DATABASE_JDBC_URL
+          value: jdbc:postgresql://ejbca-db-service:5432/ejbca
+        - name: DATABASE_USER
+          value: ejbca
+        - name: DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: ejbca-db-auth
+              key: password
+        - name: PASSWORD_ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ejbca-keys
+              key: encryption-key
+        - name: LOG_LEVEL_APP
+          value: INFO
+        - name: LOG_LEVEL_SERVER
+          value: INFO
+        securityContext:
+          allowPrivilegeEscalation: false
+        startupProbe:
+          httpGet: &id001
+            path: /health/ready
+            port: health
+          periodSeconds: 5
+          failureThreshold: 120
+          timeoutSeconds: 5
+        readinessProbe:
+          httpGet: *id001
+          periodSeconds: 5
+          failureThreshold: 3
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: health
+          periodSeconds: 15
+          failureThreshold: 4
+          timeoutSeconds: 5
+        resources:
+          requests:
+            cpu: 500m
+            memory: 1Gi
+          limits:
+            cpu: '2'
+            memory: 3Gi
+        volumeMounts:
+        - name: state
+          mountPath: /mnt/persistent
+      volumes:
+      - name: state
+        persistentVolumeClaim:
+          claimName: ejbca-state
+      hostname: localhost
+  strategy:
+    type: Recreate

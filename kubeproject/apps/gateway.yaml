@@ -1,0 +1,234 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: apps-nginx
+  namespace: portfolio-kube-lab
+  labels:
+    app.kubernetes.io/part-of: portfolio-kube-lab
+    app.kubernetes.io/component: applications
+data:
+  default.conf: |
+    map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+    server {
+        listen 8080;
+        location = /healthz { default_type text/plain; return 200 "ok"; }
+        location / { return 404; }
+    }
+    server {
+        listen 8443 ssl default_server;
+        server_name _;
+        ssl_certificate /etc/nginx/certs/tls.crt;
+        ssl_certificate_key /etc/nginx/certs/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        return 421;
+    }
+    server {
+        listen 8443 ssl;
+        server_name localhost;
+        ssl_certificate /etc/nginx/certs/tls.crt;
+        ssl_certificate_key /etc/nginx/certs/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        add_header X-Content-Type-Options nosniff always;
+        root /usr/share/nginx/html;
+        location = / { try_files /index.html =404; }
+        location / { return 404; }
+    }
+    server {
+        listen 8443 ssl;
+        server_name plik.localhost;
+        ssl_certificate /etc/nginx/certs/tls.crt;
+        ssl_certificate_key /etc/nginx/certs/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        client_max_body_size 100m;
+        location / {
+            proxy_pass http://plik-service:8080;
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-Host $http_host;
+            proxy_set_header X-Forwarded-Port 18443;
+            proxy_set_header X-Forwarded-Server $host;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_request_buffering off; proxy_buffering off; proxy_read_timeout 180s;
+        }
+    }
+    server {
+        listen 8443 ssl;
+        server_name wiki.localhost;
+        ssl_certificate /etc/nginx/certs/tls.crt;
+        ssl_certificate_key /etc/nginx/certs/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+
+        location / {
+            proxy_pass http://wiki-service:3000;
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-Host $http_host;
+            proxy_set_header X-Forwarded-Port 18443;
+            proxy_set_header X-Forwarded-Server $host;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+
+        }
+    }
+    server {
+        listen 8443 ssl;
+        server_name secret.localhost;
+        ssl_certificate /etc/nginx/certs/tls.crt;
+        ssl_certificate_key /etc/nginx/certs/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        location ^~ /api/internal/acme { return 404; }
+        location / {
+            proxy_pass http://secret-service:3000;
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-Host $http_host;
+            proxy_set_header X-Forwarded-Port 18443;
+            proxy_set_header X-Forwarded-Server $host;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_hide_header X-Powered-By;
+        }
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: apps-portal
+  namespace: portfolio-kube-lab
+  labels:
+    app.kubernetes.io/part-of: portfolio-kube-lab
+    app.kubernetes.io/component: applications
+data:
+  index.html: "<!doctype html>\n<html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"\
+    viewport\" content=\"width=device-width, initial-scale=1\"><title>Kubernetes Service\
+    \ Gateway</title>\n<style>\n*{box-sizing:border-box}body{margin:0;color:#e8f0fc;background:#091322;font:16px/1.6\
+    \ system-ui,sans-serif}\nmain{max-width:970px;margin:auto;padding:64px 24px}small{color:#61c7fb;letter-spacing:3px;font-weight:650}h1{font-size:clamp(34px,6vw,60px);letter-spacing:-.055em;line-height:1.04;margin:16px\
+    \ 0}\np{color:#a8b7cb}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:36px\
+    \ 0}\na{display:block;color:inherit;text-decoration:none;padding:26px;border:1px\
+    \ solid #28465e;border-radius:20px;background:#102239}\na:focus-visible,a:hover{border-color:#61c7fb;background:#15304a}.tag{color:#61c7fb;font:12px\
+    \ monospace;letter-spacing:1px}h2{font-size:24px;margin:8px 0}.note{border-left:3px\
+    \ solid #61c7fb;padding-left:16px}footer{color:#8296ab;margin-top:40px}\n</style><main><small>LOCAL\
+    \ INFRASTRUCTURE \xB7 KUBERNETES</small><h1>Service Gateway Lab</h1><p>Four services,\
+    \ one infrastructure project. Private networking, TLS routing, persistent storage\
+    \ and application-specific dependencies.</p>\n<div class=\"grid\">\n<a href=\"\
+    https://plik.localhost:18443/\"><span class=\"tag\">01 \xB7 FILE STORAGE</span><h2>Plik\
+    \ \u2197</h2><p>Temporary file sharing with persistent upload storage.</p></a>\n\
+    <a href=\"https://wiki.localhost:18443/\"><span class=\"tag\">02 \xB7 KNOWLEDGE</span><h2>Wiki.js\
+    \ \u2197</h2><p>Collaborative documentation backed by PostgreSQL.</p></a>\n<a\
+    \ href=\"https://secret.localhost:18443/\"><span class=\"tag\">03 \xB7 SECRET\
+    \ SHARING</span><h2>OneTimeSecret \u2197</h2><p>One-time links backed by authenticated\
+    \ Valkey.</p></a>\n<a href=\"https://localhost:19443/ejbca/adminweb/\"><span class=\"\
+    tag\">04 \xB7 PUBLIC KEY INFRASTRUCTURE</span><h2>EJBCA \u2197</h2><p>Certificate\
+    \ management using its own client-certificate TLS endpoint.</p></a>\n</div><p\
+    \ class=\"note\">EJBCA uses its separate local port forward and its own certificate\
+    \ chain. Complete the vendor's initial administrator enrollment before using it.</p><footer>DanielP33\
+    \ / Kubernetes-Project \xB7 Disposable local lab</footer></main></html>\n"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: apps-gateway-service
+  namespace: portfolio-kube-lab
+  labels:
+    app.kubernetes.io/part-of: portfolio-kube-lab
+    app.kubernetes.io/component: applications
+spec:
+  type: ClusterIP
+  selector:
+    app: apps-gateway
+  ports:
+  - name: https
+    port: 443
+    targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apps-gateway
+  namespace: portfolio-kube-lab
+  labels:
+    app.kubernetes.io/part-of: portfolio-kube-lab
+    app.kubernetes.io/component: applications
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: apps-gateway
+  template:
+    metadata:
+      labels:
+        app: apps-gateway
+        app.kubernetes.io/part-of: portfolio-kube-lab
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: apps-gateway
+        image: nginx:1.30.9-alpine
+        ports:
+        - name: health
+          containerPort: 8080
+        - name: https
+          containerPort: 8443
+        env: []
+        securityContext:
+          allowPrivilegeEscalation: false
+        startupProbe:
+          httpGet: &id001
+            path: /healthz
+            port: health
+          periodSeconds: 5
+          failureThreshold: 60
+          timeoutSeconds: 5
+        readinessProbe:
+          httpGet: *id001
+          periodSeconds: 5
+          failureThreshold: 3
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: health
+          periodSeconds: 15
+          failureThreshold: 4
+          timeoutSeconds: 5
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+        volumeMounts:
+        - name: nginx
+          mountPath: /etc/nginx/conf.d
+          readOnly: true
+        - name: tls
+          mountPath: /etc/nginx/certs
+          readOnly: true
+        - name: portal
+          mountPath: /usr/share/nginx/html
+          readOnly: true
+      volumes:
+      - name: nginx
+        configMap:
+          name: apps-nginx
+      - name: tls
+        secret:
+          secretName: apps-tls
+      - name: portal
+        configMap:
+          name: apps-portal

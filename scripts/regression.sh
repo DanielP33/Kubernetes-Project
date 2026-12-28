@@ -61,7 +61,7 @@ guards() {
   [[ -z "$("${k[@]}" get namespace "$NS" --ignore-not-found -o name)" ]] || fail "Unexpected existing namespace in fresh Kind cluster."
   "${k[@]}" create namespace "$NS"
   kn create configmap regression-foreign-sentinel --from-literal=marker=keep
-  for action in deploy status smoke; do
+  for action in deploy deploy-apps status smoke smoke-apps; do
     expect_rejection 'Namespace is not labelled as this lab' bash "$RUN" "$action" --context "$CONTEXT"
   done
   expect_rejection 'Namespace is not labelled as this lab' bash "$RUN" teardown --context "$CONTEXT" --confirm-delete
