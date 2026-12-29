@@ -1,8 +1,8 @@
 <div align="center">
-  <img src="docs/gateway-hero.svg" width="100%" alt="Kubernetes Service Gateway — multi-service infrastructure lab, TLS routing and persistent storage" />
+  <img src="docs/gateway-hero.svg" width="100%" alt="Kubernetes Multi-Service Infrastructure Lab — Plik, Wiki.js, OneTimeSecret, EJBCA, TLS and persistent storage" />
 </div>
 
-# Kubernetes Service Gateway Lab
+# Kubernetes Multi-Service Infrastructure Lab
 
 **A complete multi-service Kubernetes infrastructure lab, from private networking and TLS routing to file sharing, documentation, one-time secrets and certificate management.**
 
