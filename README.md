@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/gateway-hero.svg" width="100%" alt="Kubernetes Multi-Service Infrastructure Lab — Plik, Wiki.js, OneTimeSecret, EJBCA, TLS and persistent storage" />
+  <img src="docs/gateway-hero.svg" width="100%" alt="Kubernetes Multi-Service Infrastructure Lab - Plik, Wiki.js, OneTimeSecret, EJBCA, TLS and persistent storage" />
 </div>
 
 # Kubernetes Multi-Service Infrastructure Lab
@@ -100,7 +100,7 @@ The namespace label and loopback Kind API endpoint are checked before changes. T
 
 ## Repository layout
 
-- `kubeproject/` — core Nginx and PostgreSQL exercise and guarded CLI
-- `kubeproject/apps/` — four applications, dependencies, storage and full gateway
-- `docs/` — diagrams and original AWS architecture notes
-- `legacy/` — historical manifests from the initial exercise, retained for context
+- `kubeproject/` - core Nginx and PostgreSQL exercise and guarded CLI
+- `kubeproject/apps/` - four applications, dependencies, storage and full gateway
+- `docs/` - diagrams and original AWS architecture notes
+- `legacy/` - historical manifests from the initial exercise, retained for context
