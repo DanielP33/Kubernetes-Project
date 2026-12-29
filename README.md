@@ -6,7 +6,7 @@
 
 **A complete multi-service Kubernetes infrastructure lab, from private networking and TLS routing to file sharing, documentation, one-time secrets and certificate management.**
 
-Originally built around an AWS-hosted Nginx gateway, the project now brings the original four applications into a reproducible local cluster and preserves the smaller gateway and independent PostgreSQL lab for infrastructure exercises.
+Run all four applications in a local Kind cluster, or deploy the standalone Nginx and PostgreSQL lab. The [AWS architecture](docs/aws-architecture.md) documents the original cloud design.
 
 [Quick start](#quick-start) · [Architecture](#architecture) · [AWS architecture](docs/aws-architecture.md)
 
@@ -70,14 +70,14 @@ Complete Wiki.js's setup wizard with a lab-only administrator. OneTimeSecret is 
 
 ## Lightweight infrastructure exercise
 
-For a faster exercise, the original modernized demo remains available independently:
+For a smaller deployment, run the standalone Nginx gateway and PostgreSQL lab:
 
 ```bash
 bash kubeproject/run.sh deploy --context kind-portfolio-kube-lab
 bash kubeproject/run.sh smoke --context kind-portfolio-kube-lab
 ```
 
-It creates a separate TLS Nginx gateway backed by a deterministic HTTP demo, and an independent PostgreSQL dataset. [Core topology](docs/runtime-topology.svg) shows the original simplified deployment.
+It creates a separate TLS Nginx gateway backed by a deterministic HTTP demo, and an independent PostgreSQL dataset. See the [core topology](docs/runtime-topology.svg).
 
 ## Operations
 
