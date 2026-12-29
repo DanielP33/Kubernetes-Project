@@ -8,7 +8,7 @@ TMP=""
 PF_PID=""
 
 usage() {
-  printf 'Usage: bash kubeproject/run.sh {deploy|status|smoke|teardown} --context kind-portfolio-kube-lab [--confirm-delete]\n' >&2
+  printf 'Usage: bash kubeproject/run.sh {deploy|deploy-apps|status|smoke|smoke-apps|teardown} --context kind-portfolio-kube-lab [--confirm-delete]\n' >&2
   exit 2
 }
 
@@ -35,7 +35,7 @@ umask 077
 ACTION="$1"
 CONTEXT="$3"
 shift 3
-[[ "$ACTION" =~ ^(deploy|status|smoke|teardown)$ ]] || usage
+[[ "$ACTION" =~ ^(deploy|deploy-apps|status|smoke|smoke-apps|teardown)$ ]] || usage
 [[ "$CONTEXT" == "$LAB_CONTEXT" ]] || die "Only the dedicated local Kind context $LAB_CONTEXT is permitted."
 if [[ "$ACTION" == teardown ]]; then
   [[ $# -eq 1 && "$1" == "--confirm-delete" ]] || die "Deletion requires --confirm-delete. This deletes the lab PVC and its data."
@@ -145,9 +145,13 @@ smoke() {
   printf 'PASS: PostgreSQL query and bound PVC\n'
 }
 
+source "$ROOT/apps/lifecycle.sh"
+
 case "$ACTION" in
   deploy) deploy ;;
+  deploy-apps) deploy_apps ;;
   status) assert_owned; kn get pods,svc,pvc ;;
   smoke) assert_owned; smoke ;;
+  smoke-apps) assert_owned; smoke_apps ;;
   teardown) assert_owned; "${K[@]}" delete namespace "$NS" --wait=true --timeout=120s ;;
 esac

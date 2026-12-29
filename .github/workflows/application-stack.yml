@@ -1,0 +1,55 @@
+name: Application stack
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['kubeproject/**', 'scripts/**', '.github/workflows/application-stack.yml']
+  push:
+    branches: [main]
+    paths: ['kubeproject/**', 'scripts/**', '.github/workflows/application-stack.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: applications-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  applications:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate core and application manifests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 -m venv "$RUNNER_TEMP/validation"
+          "$RUNNER_TEMP/validation/bin/python" -m pip install --disable-pip-version-check PyYAML==6.0.3
+          "$RUNNER_TEMP/validation/bin/python" scripts/validate.py
+          "$RUNNER_TEMP/validation/bin/python" scripts/validate_apps.py
+          bash -n kubeproject/run.sh kubeproject/apps/lifecycle.sh scripts/apps-regression.sh
+      - name: Create disposable Kind cluster
+        run: kind create cluster --name portfolio-kube-lab --wait 180s
+      - name: Test full-stack entry points
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash kubeproject/run.sh deploy-apps --context kind-portfolio-kube-lab
+          bash kubeproject/run.sh smoke --context kind-portfolio-kube-lab
+          bash kubeproject/run.sh smoke-apps --context kind-portfolio-kube-lab
+      - name: Exercise real application behavior and persistence
+        run: bash scripts/apps-regression.sh
+      - name: Inspect status on failure
+        if: failure()
+        run: |
+          kubectl --context kind-portfolio-kube-lab -n portfolio-kube-lab get pods,svc,pvc -o wide || true
+          kubectl --context kind-portfolio-kube-lab -n portfolio-kube-lab get events --sort-by=.lastTimestamp || true
+      - name: Tear down disposable cluster
+        if: always()
+        run: |
+          bash kubeproject/run.sh teardown --context kind-portfolio-kube-lab --confirm-delete || true
+          kind delete cluster --name portfolio-kube-lab

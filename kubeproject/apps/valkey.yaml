@@ -1,0 +1,110 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: valkey-data
+  namespace: portfolio-kube-lab
+  labels:
+    app.kubernetes.io/part-of: portfolio-kube-lab
+    app.kubernetes.io/component: applications
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: valkey-service
+  namespace: portfolio-kube-lab
+  labels:
+    app.kubernetes.io/part-of: portfolio-kube-lab
+    app.kubernetes.io/component: applications
+spec:
+  type: ClusterIP
+  selector:
+    app: valkey
+  ports:
+  - name: redis
+    port: 6379
+    targetPort: redis
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: valkey
+  namespace: portfolio-kube-lab
+  labels:
+    app.kubernetes.io/part-of: portfolio-kube-lab
+    app.kubernetes.io/component: applications
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: valkey
+  template:
+    metadata:
+      labels:
+        app: valkey
+        app.kubernetes.io/part-of: portfolio-kube-lab
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: valkey
+        image: valkey/valkey:8.1-bookworm@sha256:fea8b3e67b15729d4bb70589eb03367bab9ad1ee89c876f54327fc7c6e618571
+        ports:
+        - name: redis
+          containerPort: 6379
+        env:
+        - name: REDISCLI_AUTH
+          valueFrom:
+            secretKeyRef:
+              name: ots-auth
+              key: valkey-password
+        securityContext:
+          allowPrivilegeEscalation: false
+        startupProbe:
+          exec: &id001
+            command:
+            - sh
+            - -ec
+            - test "$(valkey-cli ping)" = PONG
+          periodSeconds: 5
+          failureThreshold: 60
+          timeoutSeconds: 5
+        readinessProbe:
+          exec: *id001
+          periodSeconds: 5
+          failureThreshold: 3
+          timeoutSeconds: 5
+        livenessProbe:
+          exec: *id001
+          periodSeconds: 15
+          failureThreshold: 4
+          timeoutSeconds: 5
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: '1'
+            memory: 512Mi
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        args:
+        - sh
+        - -ec
+        - exec docker-entrypoint.sh valkey-server --appendonly yes --appendfsync everysec
+          --databases 1 --requirepass "$REDISCLI_AUTH"
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: valkey-data
+  strategy:
+    type: Recreate

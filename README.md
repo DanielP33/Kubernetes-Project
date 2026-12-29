@@ -1,93 +1,106 @@
 <div align="center">
-  <img src="docs/gateway-hero.svg" width="100%" alt="Kubernetes Service Gateway Lab — local infrastructure lab featuring TLS, private services and persistent storage" />
+  <img src="docs/gateway-hero.svg" width="100%" alt="Kubernetes Service Gateway — multi-service infrastructure lab, TLS routing and persistent storage" />
 </div>
 
 # Kubernetes Service Gateway Lab
 
-**Build a local Kubernetes gateway with TLS, a real upstream service, and persistent PostgreSQL storage.** This portfolio lab combines practical deployment, networking, state management and safe infrastructure lifecycle operations in one isolated namespace.
+**A complete multi-service Kubernetes infrastructure lab, from private networking and TLS routing to file sharing, documentation, one-time secrets and certificate management.**
 
-[Quick start](#quick-start-local-kind-cluster) · [Architecture](#architecture) · [Original experiment](legacy/README.md)
+Originally built around an AWS-hosted Nginx gateway, the project now brings the original four applications into a reproducible local cluster and preserves the smaller gateway and independent PostgreSQL lab for infrastructure exercises.
 
-### What this lab demonstrates
-
-- **Secure routing** — Nginx terminates lab-generated TLS and forwards requests to a ClusterIP service.
-- **Stateful infrastructure** — PostgreSQL uses a dedicated persistent volume and generated credentials, independent of the demo workload.
-- **Safe operations** — dedicated local Kind context, explicit namespace ownership, probes, resource bounds, and confirmation-gated teardown.
-
-> **Scope:** local, disposable lab; not a production or internet-facing deployment. The original 2024 cloud exercise included Plik, Wiki.js, OneTimeSecret and EJBCA. Their historical manifests are reference material; the current quick start deploys the gateway, demo service and PostgreSQL.
+[Quick start](#quick-start) · [Architecture](#architecture) · [AWS architecture](docs/aws-architecture.md)
 
 ## Architecture
 
 <div align="center">
-  <img src="docs/runtime-topology.svg" width="100%" alt="Runtime topology: local client port-forwards TLS to Nginx, which proxies to a demo ClusterIP service. PostgreSQL independently uses an authentication Secret and a one GiB persistent volume claim, all inside the isolated portfolio-kube-lab namespace." />
+  <img src="docs/app-topology.svg" width="100%" alt="Nginx routes local TLS to Plik, Wiki.js and OneTimeSecret; EJBCA has its own client-certificate TLS endpoint. Dedicated PostgreSQL databases, Valkey and persistent volumes support the four services. The original smaller demo is also available." />
 </div>
 
-The gateway terminates TLS and proxies to a deliberately small demo service. PostgreSQL demonstrates persistent storage and generated secret injection independently of the HTTP demo. The [2024 exercise](legacy/README.md) documents the original application integrations; the current local gateway is the reproducible deployment.
+| Service | Role | Data |
+| --- | --- | --- |
+| [**Plik**](https://github.com/root-gg/plik) | Temporary file sharing | Persistent files and SQLite metadata |
+| [**Wiki.js**](https://js.wiki/) | Collaborative documentation | Dedicated PostgreSQL |
+| [**OneTimeSecret**](https://onetimesecret.com/) | Single-use secret links | Authenticated Valkey with persistent storage |
+| [**EJBCA CE**](https://www.ejbca.org/) | Certificate authority and PKI administration | Dedicated PostgreSQL and persistent local state |
+| **Nginx** | TLS termination, hostname-based routing and dashboard | Generated lab TLS Secret |
 
-| Component | Purpose |
-| --- | --- |
-| Nginx gateway | TLS termination, private reverse proxy, health and readiness endpoints |
-| Demo HTTP service | Predictable upstream to verify the gateway path |
-| PostgreSQL | Cluster-internal database with persistent storage |
-| Kubernetes Secrets | Generated lab-only credentials and TLS material |
-| Dedicated namespace | Isolates resources and scopes setup/cleanup |
+The application gateway serves three HTTP apps by hostname; EJBCA retains its native client-certificate HTTPS interface on a separate local port so administrator authentication is not stripped by TLS termination. All Services are ClusterIP; the browser connects through loopback port forwards, never public cloud resources.
 
-## Quick start (local Kind cluster)
+## Quick start
 
-Requirements: Docker, Kind, kubectl (compatible with the cluster version), Bash, OpenSSL 1.1.1+ and curl. A default StorageClass providing dynamically provisioned local storage must exist. Use only a disposable local cluster.
+Requirements: Docker, Kind, kubectl, Bash, OpenSSL 1.1.1+, curl and Python 3 for smoke checks. Allocate about **8 GiB RAM / 4 CPU cores and 15 GiB free disk** for the full lab, including container images and the Java-based EJBCA service. It is a disposable local environment.
 
 ```bash
 kind create cluster --name portfolio-kube-lab
-kubectl --context kind-portfolio-kube-lab get storageclass
-bash kubeproject/run.sh deploy --context kind-portfolio-kube-lab
+bash kubeproject/run.sh deploy-apps --context kind-portfolio-kube-lab
 bash kubeproject/run.sh status --context kind-portfolio-kube-lab
-bash kubeproject/run.sh smoke --context kind-portfolio-kube-lab
 ```
 
-Deployment generates a unique PostgreSQL password and short-lived self-signed certificate on first use; subsequent runs reuse the Secrets. The script does not use or change your default kubectl context. It checks the selected context's loopback API endpoint matches the named local Kind cluster before contacting Kubernetes; it waits for the deployments and refuses to adopt an existing unlabelled namespace.
+The first deployment creates dedicated database passwords, Valkey authentication, OneTimeSecret encryption material, EJBCA encryption material and TLS certificates in Kubernetes Secrets. Existing secrets are reused. The app deployment refuses to recreate missing credentials when corresponding persistent data already exists.
 
-The smoke command port-forwards TLS on a fresh loopback port allocated by kubectl, uses the lab certificate as its CA, verifies the exact gateway response, and executes a simple SQL query in PostgreSQL. It verifies its own forward starts and reaps it on exit; running the smoke command twice should not leave a listener behind.
-
-### Inspect the gateway manually
-
-In one terminal:
+Start these two forwards in separate terminals:
 
 ```bash
-kubectl --context kind-portfolio-kube-lab -n portfolio-kube-lab port-forward --address 127.0.0.1 svc/nginx-service 18443:443
+kubectl --context kind-portfolio-kube-lab -n portfolio-kube-lab port-forward --address 127.0.0.1 svc/apps-gateway-service 18443:443
 ```
 
-In another, obtain only the public leaf certificate and use it as the trusted certificate for the request:
+```bash
+kubectl --context kind-portfolio-kube-lab -n portfolio-kube-lab port-forward --address 127.0.0.1 svc/ejbca-service 19443:8443
+```
+
+Open the dashboard at **https://localhost:18443/**.
+
+| Application | Local URL |
+| --- | --- |
+| Plik | https://plik.localhost:18443/ |
+| Wiki.js | https://wiki.localhost:18443/ |
+| OneTimeSecret | https://secret.localhost:18443/ |
+| EJBCA | https://localhost:19443/ejbca/adminweb/ |
+
+The three `.localhost` names resolve to loopback in supported browsers. If required, map them locally to `127.0.0.1`; do not change public DNS. The fixed local gateway port is included in generated file/secret links. The lab uses a self-signed gateway certificate; export the public leaf to verify HTTPS with curl, rather than disabling verification:
 
 ```bash
 cert=$(mktemp)
-kubectl --context kind-portfolio-kube-lab -n portfolio-kube-lab get secret nginx-tls -o jsonpath='{.data.tls\.crt}' | openssl base64 -d -A > "$cert"
-curl --cacert "$cert" https://localhost:18443/
+kubectl --context kind-portfolio-kube-lab -n portfolio-kube-lab get secret apps-tls -o jsonpath='{.data.tls\.crt}' | openssl base64 -d -A > "$cert"
+curl --cacert "$cert" --resolve plik.localhost:18443:127.0.0.1 https://plik.localhost:18443/health
 rm -f "$cert"
 ```
 
-Expected response: `portfolio gateway demo`. The self-signed certificate is not trusted by public browsers, and should not be installed as a system-wide trust anchor. No public DNS, LoadBalancer or cloud resources are needed.
+Complete Wiki.js's setup wizard with a lab-only administrator. OneTimeSecret is configured in simple mode, with no external mail or open account registration. Plik accepts temporary uploads inside this local lab only. For EJBCA, follow the [vendor's client-certificate enrollment guide](https://docs.keyfactor.com/ejbca/9.6.2/quick-start-guide-start-ejbca-container-with-clien); the initial administrator enrollment details are available to the operator in the EJBCA pod logs. Keep those credentials private and do not install lab CA certificates as system-wide trust anchors.
+
+## Lightweight infrastructure exercise
+
+For a faster exercise, the original modernized demo remains available independently:
+
+```bash
+bash kubeproject/run.sh deploy --context kind-portfolio-kube-lab
+bash kubeproject/run.sh smoke --context kind-portfolio-kube-lab
+```
+
+It creates a separate TLS Nginx gateway backed by a deterministic HTTP demo, and an independent PostgreSQL dataset. [Core topology](docs/runtime-topology.svg) shows the original simplified deployment.
 
 ## Operations
 
 ```bash
 kubectl --context kind-portfolio-kube-lab -n portfolio-kube-lab get pods,svc,pvc
-kubectl --context kind-portfolio-kube-lab -n portfolio-kube-lab logs deployment/nginx-proxy
-kubectl --context kind-portfolio-kube-lab -n portfolio-kube-lab describe pvc/postgres-data
+kubectl --context kind-portfolio-kube-lab -n portfolio-kube-lab logs deployment/wiki
+kubectl --context kind-portfolio-kube-lab -n portfolio-kube-lab describe pvc/plik-data
 ```
 
-The database PVC should remain Bound across pod restarts; this lab does not implement database backups, HA, monitoring or disaster recovery. Rotate/recreate the Secrets deliberately rather than editing the password of an initialized database without updating PostgreSQL itself. If a certificate expires, recreate the isolated lab or rotate the TLS Secret and restart the gateway.
+Dependencies have their own storage and credentials. Do not regenerate application encryption keys or database passwords without a coordinated rotation; retain the original Secrets with backups. These are single-replica local services, not high-availability production systems.
 
-### Teardown (destructive to this lab only)
+To remove the dedicated namespace including its databases and uploads:
 
 ```bash
 bash kubeproject/run.sh teardown --context kind-portfolio-kube-lab --confirm-delete
+kind delete cluster --name portfolio-kube-lab
 ```
 
-This explicitly deletes only the labelled `portfolio-kube-lab` namespace in the selected Kind context **including its database PVC and data**; the backing volume may also be deleted. To remove the entire disposable Kind cluster you created, separately run `kind delete cluster --name portfolio-kube-lab`.
+The namespace label and loopback Kind API endpoint are checked before changes. Teardown destroys its PVCs and data.
 
 ## Repository layout
 
-- `kubeproject/` — core manifests and context-scoped lifecycle script
-- `legacy/` — historical architecture and non-deployable application templates
-
-The original lab remains available in Git history. Keep credentials and private keys outside version control; rotate any previously committed credential that was used beyond the lab.
+- `kubeproject/` — core Nginx and PostgreSQL exercise and guarded CLI
+- `kubeproject/apps/` — four applications, dependencies, storage and full gateway
+- `docs/` — diagrams and original AWS architecture notes
+- `legacy/` — historical manifests from the initial exercise, retained for context
